@@ -148,3 +148,106 @@ def test_mcp_call_swarm_execute():
     data = json.loads(res["result"]["content"][0]["text"])
     assert data["success"] is True
     assert data["agent_id"] == "AZOTH"
+
+
+# --- audit #153: fleet guards + metachar containment ---------------------
+
+import http.client as _http_client
+import threading as _threading
+from http.server import ThreadingHTTPServer as _ThreadingHTTPServer
+
+from swarm_daemon import SwarmHTTPHandler
+
+
+def test_no_inline_handlers_csp_delegation_both_pages():
+    import pathlib
+    for name in ("index.html", "public/index.html"):
+        html = pathlib.Path(__file__).resolve().parent.parent.joinpath(name).read_text()
+        assert "onclick=" not in html, f"{name} must use data-action delegation"
+        for action in ("toggle-theme", "tutorial-open", "tutorial-close", "sync-mem",
+                       "export-log", "broadcast", "cadre", "chpwd", "run", "quick", "copy-sol"):
+            assert f'data-action="{action}"' in html, f"{name} missing {action}"
+        assert "addEventListener('click'" in html
+
+
+def test_no_wildcard_cors_in_handler():
+    import pathlib
+    src = pathlib.Path(__file__).resolve().parent.parent.joinpath("swarm_daemon.py").read_text()
+    assert 'Allow-Origin", "*"' not in src
+    assert "frame-ancestors 'self'" in src
+    assert "MAX_BODY_BYTES = 65536" in src
+
+
+def test_metachar_command_falls_through_to_simulation(engine, tmp_path):
+    probe = tmp_path / "pwned"
+    res = engine.execute_command("AZOTH", f"ls {tmp_path}; touch {probe}")
+    assert not probe.exists(), "metachar command must not execute"
+    assert res["success"] is True
+    out = res["output"]
+    assert "HARNESS" in out or "acknowledged" in out
+
+
+def test_plain_safe_command_still_executes(engine, tmp_path):
+    res = engine.execute_command("AZOTH", f"ls {tmp_path}")
+    assert res["success"] is True
+
+
+def _serve_ephemeral(engine, port):
+    SwarmHTTPHandler.engine = engine
+    srv = _ThreadingHTTPServer(("127.0.0.1", port), SwarmHTTPHandler)
+    t = _threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    return srv
+
+
+def _raw(port, method, target, origin=None, body=None):
+    conn = _http_client.HTTPConnection("127.0.0.1", port, timeout=5.0)
+    hdrs = {}
+    if origin is not None:
+        hdrs["Origin"] = origin
+    data = None
+    if body is not None:
+        data = body if isinstance(body, bytes) else body.encode("utf-8")
+        hdrs["Content-Type"] = "application/json"
+        hdrs["Content-Length"] = str(len(data))
+    conn.request(method, target, body=data, headers=hdrs)
+    resp = conn.getresponse()
+    payload = resp.read()
+    headers = dict(resp.getheaders())
+    conn.close()
+    return resp.status, headers, payload
+
+
+def test_ephemeral_http_fleet_matrix(engine):
+    srv = _serve_ephemeral(engine, 18099)
+    try:
+        status, headers, body = _raw(18099, "GET", "/health", origin="http://127.0.0.1:3000")
+        assert status == 200
+        assert b"swarm" in body.lower() or b"online" in body.lower()
+        assert headers.get("X-Content-Type-Options") == "nosniff"
+        assert "frame-ancestors 'self'" in headers.get("Content-Security-Policy", "")
+        assert headers.get("Referrer-Policy") == "no-referrer"
+        assert "X-Frame-Options" not in headers
+        assert headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:3000"
+
+        _, h2, _ = _raw(18099, "GET", "/health", origin="https://evil.example")
+        assert "Access-Control-Allow-Origin" not in h2
+
+        s3, h3, _ = _raw(18099, "GET", "/no-such-route-xyz")
+        assert s3 == 404
+        assert h3.get("X-Content-Type-Options") == "nosniff"
+
+        s4, _, _ = _raw(18099, "POST", "/api/swarm/execute", body="{not json")
+        assert s4 == 400
+
+        s5, _, _ = _raw(18099, "POST", "/api/swarm/execute",
+                        body="{" + '"command":"x",' + '"pad":"' + "y" * 70000 + '"}')
+        assert s5 == 413
+
+        s6, _, good = _raw(18099, "POST", "/api/swarm/execute",
+                           body=json.dumps({"agent_id": "AZOTH", "command": "tell me a story"}))
+        assert s6 == 200
+        assert json.loads(good.decode())["success"] is True
+    finally:
+        srv.shutdown()
+        srv.server_close()

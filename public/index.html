@@ -515,7 +515,7 @@
 <div id="zoth-coffee-support-bar" style="background: linear-gradient(90deg, rgba(16,185,129,0.12), rgba(212,175,55,0.14)); border-bottom: 1px solid rgba(212,175,55,0.35); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; z-index: 9999;">
   <span style="color: #10B981; font-weight: 800;">✦ 100% FREE &amp; OPEN ACCESS · ZERO PAYWALLS</span>
   <a href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer" style="background: #D4AF37; color: #08080B; padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">☕ Buy Us a Coffee (Stripe)</a>
-  <a href="solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK" onclick="navigator.clipboard?.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK')?.catch(()=>{});this.textContent='✓ Copied GG2eQb...dXoK!';" style="background: rgba(20,241,149,0.15); color: #14F195; border: 1px solid rgba(20,241,149,0.45); padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">◎ Solana Tip (GG2e...dXoK)</a>
+  <a href="solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK" data-action="copy-sol" style="background: rgba(20,241,149,0.15); color: #14F195; border: 1px solid rgba(20,241,149,0.45); padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">◎ Solana Tip (GG2e...dXoK)</a>
 </div>
 
   <!-- Top Navigation Header -->
@@ -535,10 +535,10 @@
         <div class="status-dot"></div>
         <span id="daemon-status-text">DAEMON // LOOPBACK :8141</span>
       </div>
-      <button class="btn" style="background: linear-gradient(135deg, #FFB800, #F59E0B); color: #000; font-weight: 800; border: none; box-shadow: 0 0 16px rgba(255,184,0,0.4);" onclick="openTutorial()">✨ Quick Tutorial</button>
-      <button class="btn btn-secondary" onclick="syncAllMemories()">🧠 Sync STDP Synapses</button>
-      <button class="btn btn-secondary" onclick="exportTranscript()">📜 Export Logs</button>
-      <button id="themeToggleBtn" class="btn btn-secondary" onclick="document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme')==='light'?'dark':'light')">☀ Light / Dark</button>
+      <button class="btn" style="background: linear-gradient(135deg, #FFB800, #F59E0B); color: #000; font-weight: 800; border: none; box-shadow: 0 0 16px rgba(255,184,0,0.4);" data-action="tutorial-open">✨ Quick Tutorial</button>
+      <button class="btn btn-secondary" data-action="sync-mem">🧠 Sync STDP Synapses</button>
+      <button class="btn btn-secondary" data-action="export-log">📜 Export Logs</button>
+      <button id="themeToggleBtn" class="btn btn-secondary" data-action="toggle-theme">☀ Light / Dark</button>
     </div>
   </header>
 
@@ -554,18 +554,18 @@
         onkeydown="if(event.key==='Enter') executeBroadcast()"
       />
     </div>
-    <button class="btn" onclick="executeBroadcast()">⚡ Broadcast to Swarm</button>
+    <button class="btn" data-action="broadcast">⚡ Broadcast to Swarm</button>
   </div>
 
   <!-- Cadre Navigation & View Modes -->
   <div class="filter-bar">
     <div class="tabs" id="cadre-tabs">
-      <button class="tab active" onclick="filterCadre('All')">All Agents (21)</button>
-      <button class="tab" onclick="filterCadre('Architects')">Architects (6)</button>
-      <button class="tab" onclick="filterCadre('Code')">Code (4)</button>
-      <button class="tab" onclick="filterCadre('Security')">Security (4)</button>
-      <button class="tab" onclick="filterCadre('Creative')">Creative (3)</button>
-      <button class="tab" onclick="filterCadre('Swarm')">Swarm (4)</button>
+      <button class="tab active" data-action="cadre" data-cadre="All">All Agents (21)</button>
+      <button class="tab" data-action="cadre" data-cadre="Architects">Architects (6)</button>
+      <button class="tab" data-action="cadre" data-cadre="Code">Code (4)</button>
+      <button class="tab" data-action="cadre" data-cadre="Security">Security (4)</button>
+      <button class="tab" data-action="cadre" data-cadre="Creative">Creative (3)</button>
+      <button class="tab" data-action="cadre" data-cadre="Swarm">Swarm (4)</button>
     </div>
     <div style="color: var(--text-muted); font-size: 0.74rem;">
       Active Harnesses: <strong style="color: var(--gold);">Hermes · Agy · Codex · Claude · OpenCode</strong>
@@ -581,7 +581,29 @@
     // Audio telemetry synthesis
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
-    function playBeep(freq = 880, type = 'sine', duration = 0.05) {
+document.addEventListener('click', function (ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;
+      if (!el) return;
+      var a = el.getAttribute('data-action');
+      if (a === 'toggle-theme') {
+        var r = document.documentElement;
+        r.setAttribute('data-theme', r.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+      } else if (a === 'tutorial-open') { openTutorial(); }
+      else if (a === 'tutorial-close') { closeTutorial(); }
+      else if (a === 'sync-mem') { syncAllMemories(); }
+      else if (a === 'export-log') { exportTranscript(); }
+      else if (a === 'broadcast') { executeBroadcast(); }
+      else if (a === 'cadre') { filterCadre(el.getAttribute('data-cadre')); }
+      else if (a === 'chpwd') { changePwd(el.getAttribute('data-id')); }
+      else if (a === 'run') { sendAgentCommand(el.getAttribute('data-id')); }
+      else if (a === 'quick') { quickRun(el.getAttribute('data-id'), el.getAttribute('data-cmd')); }
+      else if (a === 'copy-sol' && navigator.clipboard) {
+        navigator.clipboard.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK').catch(function () {});
+        el.textContent = 'Copied';
+      }
+    });
+
+        function playBeep(freq = 880, type = 'sine', duration = 0.05) {
       try {
         if (!audioCtx) audioCtx = new AudioContext();
         const osc = audioCtx.createOscillator();
@@ -696,7 +718,7 @@
             </div>
             <div class="pwd-bar">
               <span>PWD:</span>
-              <span class="pwd-path" onclick="changePwd('${agent.id}')" title="Click to change working directory">${agent.pwd}</span>
+              <span class="pwd-path" data-action="chpwd" data-id="${agent.id}" title="Click to change working directory">${agent.pwd}</span>
             </div>
             <div class="memory-row">
               <span>STDP SYNAPSES</span>
@@ -718,13 +740,13 @@
                 placeholder="$ Type directive or script..."
                 onkeydown="if(event.key==='Enter') sendAgentCommand('${agent.id}')"
               />
-              <button class="btn stdin-btn" onclick="sendAgentCommand('${agent.id}')">RUN</button>
+              <button class="btn stdin-btn" data-action="run" data-id="${agent.id}">RUN</button>
             </div>
             <div class="quick-actions">
-              <span class="action-chip" onclick="quickRun('${agent.id}', 'status')">status</span>
-              <span class="action-chip" onclick="quickRun('${agent.id}', 'git status -s')">git status</span>
-              <span class="action-chip" onclick="quickRun('${agent.id}', 'stdp memory sync')">stdp sync</span>
-              <span class="action-chip" onclick="quickRun('${agent.id}', 'verify zero-egress')">audit egress</span>
+              <span class="action-chip" data-action="quick" data-id="${agent.id}" data-cmd="status">status</span>
+              <span class="action-chip" data-action="quick" data-id="${agent.id}" data-cmd="git status -s">git status</span>
+              <span class="action-chip" data-action="quick" data-id="${agent.id}" data-cmd="stdp memory sync">stdp sync</span>
+              <span class="action-chip" data-action="quick" data-id="${agent.id}" data-cmd="verify zero-egress">audit egress</span>
             </div>
           </div>
         `;
@@ -968,7 +990,7 @@
 <div id="tutorialModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(4,6,12,0.85); backdrop-filter:blur(14px); align-items:center; justify-content:center; padding:20px;">
   <div style="background:#0F1322; border:2px solid #FFB800; border-radius:20px; max-width:680px; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,0.8), 0 0 40px rgba(255,184,0,0.25); padding:32px; color:#F8FAFC; position:relative; font-family:'JetBrains Mono', ui-monospace, sans-serif;">
     
-    <button onclick="closeTutorial()" style="position:absolute; top:20px; right:20px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#F8FAFC; width:36px; height:36px; border-radius:50%; font-size:18px; cursor:pointer; font-weight:bold; display:flex; align-items:center; justify-content:center;">✕</button>
+    <button data-action="tutorial-close" style="position:absolute; top:20px; right:20px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#F8FAFC; width:36px; height:36px; border-radius:50%; font-size:18px; cursor:pointer; font-weight:bold; display:flex; align-items:center; justify-content:center;">✕</button>
 
     <div style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
       <span style="font-size:38px;">🤖⚡</span>
@@ -1024,7 +1046,7 @@
       <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:#94A3B8; cursor:pointer;">
         <input type="checkbox" id="dontShowTutorialAgain" style="cursor:pointer;"> Don't show automatically on first visit
       </label>
-      <button onclick="closeTutorial()" style="background:#FFB800; color:#000; border:none; padding:10px 24px; border-radius:999px; font-weight:800; font-size:13px; cursor:pointer;">Got It, Let's Play! 🚀</button>
+      <button data-action="tutorial-close" style="background:#FFB800; color:#000; border:none; padding:10px 24px; border-radius:999px; font-weight:800; font-size:13px; cursor:pointer;">Got It, Let's Play! 🚀</button>
     </div>
 
   </div>

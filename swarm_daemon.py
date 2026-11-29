@@ -480,9 +480,14 @@ class SwarmMultiplexerEngine:
     def _run_or_simulate(self, agent, command):
         target_dir = agent["pwd"] if os.path.exists(agent["pwd"]) else os.getcwd()
 
-        # Whitelist of safe inspection commands to execute directly on host
+        # Allowlist of safe inspection commands to execute directly on host.
+        # This is a UX switch (run-for-real vs simulated), NOT a security
+        # boundary: the prefix test alone cannot contain shell metacharacters
+        # (`ls; evil` starts with `ls`), so anything outside a strict charset
+        # falls through to simulation. Loopback-only CORS is the real boundary.
         safe_prefixes = ("ls", "pwd", "date", "whoami", "git status", "git log", "python3 --version", "node -v")
-        is_safe_real_exec = any(command.strip().startswith(p) for p in safe_prefixes)
+        is_plain = re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_ .\-/]*", command.strip()) is not None
+        is_safe_real_exec = is_plain and any(command.strip().startswith(p) for p in safe_prefixes)
 
         if is_safe_real_exec:
             try:
@@ -769,8 +774,25 @@ class SwarmMultiplexerEngine:
 class SwarmHTTPHandler(BaseHTTPRequestHandler):
     engine = None
 
+    # Fleet baseline: loopback-only CORS (never `*` — these endpoints
+    # spawn processes), nosniff + frame-ancestors on every response.
+    MAX_BODY_BYTES = 65536
+
+    def end_headers(self):
+        # No X-Frame-Options: would blank the :3000 studio iframe embed.
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "frame-ancestors 'self' http://127.0.0.1:* http://localhost:*",
+        )
+        super().end_headers()
+
     def _send_cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin.startswith(("http://127.0.0.1", "http://localhost")):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
@@ -869,12 +891,22 @@ class SwarmHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/")
-        content_len = int(self.headers.get("Content-Length", 0))
+        try:
+            content_len = int(self.headers.get("Content-Length", 0))
+        except (TypeError, ValueError):
+            self._send_json({"error": "Bad Content-Length"}, 400)
+            return
+        if content_len > self.MAX_BODY_BYTES:
+            self._send_json({"error": "Request body too large"}, 413)
+            return
         body_bytes = self.rfile.read(content_len) if content_len > 0 else b"{}"
         try:
             body = json.loads(body_bytes.decode("utf-8"))
+            if not isinstance(body, dict):
+                raise ValueError("object required")
         except Exception:
-            body = {}
+            self._send_json({"error": "Malformed JSON body"}, 400)
+            return
 
         if path in ("/execute", "/api/swarm/execute"):
             agent_id = body.get("agent_id") or body.get("agent")
