@@ -161,13 +161,29 @@ from swarm_daemon import SwarmHTTPHandler
 
 def test_no_inline_handlers_csp_delegation_both_pages():
     import pathlib
+    import re
     for name in ("index.html", "public/index.html"):
         html = pathlib.Path(__file__).resolve().parent.parent.joinpath(name).read_text()
-        assert "onclick=" not in html, f"{name} must use data-action delegation"
+        hits = re.findall(r"\son(?:click|dblclick|keydown|keyup|keypress|change|input|submit|focus|blur|load|error)\s*=", html)
+        assert not hits, f"{name} has inline handlers {hits}; must use delegation"
         for action in ("toggle-theme", "tutorial-open", "tutorial-close", "sync-mem",
-                       "export-log", "broadcast", "cadre", "chpwd", "run", "quick", "copy-sol"):
+                       "export-log", "broadcast", "cadre", "chpwd", "run", "quick", "copy-sol",
+                       "harness", "hmodel", "send"):
             assert f'data-action="{action}"' in html, f"{name} missing {action}"
         assert "addEventListener('click'" in html
+        assert "addEventListener('keydown'" in html
+        assert "addEventListener('change'" in html
+
+
+def test_pane_search_wired_both_pages():
+    import pathlib
+    for name in ("index.html", "public/index.html"):
+        html = pathlib.Path(__file__).resolve().parent.parent.joinpath(name).read_text()
+        assert 'id="pane-search"' in html, f"{name} missing search input"
+        assert 'id="pane-search-count"' in html, f"{name} missing match counter"
+        for token in ("function paneMatches", "function applyPaneSearch",
+                      "search-dim", "card-${agent.id}", "agentLogs[agent.id]"):
+            assert token in html, f"{name} missing {token}"
 
 
 def test_no_wildcard_cors_in_handler():

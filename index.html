@@ -446,6 +446,15 @@
       border-color: var(--gold);
       color: var(--gold);
     }
+  
+    .search-wrap { display: flex; align-items: center; gap: 8px; }
+    .search-input {
+      background: var(--bg-elev, #14161d); color: var(--text, #F5EFE0);
+      border: 1px solid var(--border, #2E3348); border-radius: 8px;
+      padding: 10px 12px; font-size: 0.85rem; min-height: 44px; min-width: 200px;
+    }
+    .search-count { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+    .term-card.search-dim { display: none; }
   </style>
 <!-- SEO/AEO alchemist · Hermes 24h parity mission -->
   <!-- OpenGraph & Twitter Cards -->
@@ -561,7 +570,6 @@
         id="global-broadcast-input"
         class="broadcast-input"
         placeholder="Broadcast command to all 21 agents (e.g. 'status', 'verify zero-egress', 'git status -s')..."
-        onkeydown="if(event.key==='Enter') executeBroadcast()"
       />
     </div>
     <button class="btn" data-action="broadcast">⚡ Broadcast to Swarm</button>
@@ -576,6 +584,12 @@
       <button class="tab" data-action="cadre" data-cadre="Security">Security (4)</button>
       <button class="tab" data-action="cadre" data-cadre="Creative">Creative (3)</button>
       <button class="tab" data-action="cadre" data-cadre="Swarm">Swarm (4)</button>
+    </div>
+    <div class="search-wrap">
+      <label for="pane-search" style="position:absolute;left:-9999px;">Search agent panes</label>
+      <input id="pane-search" class="search-input" type="search"
+        placeholder="🔍 Filter panes: name, role, output…" autocomplete="off">
+      <span class="search-count" id="pane-search-count" role="status"></span>
     </div>
     <div style="color: var(--text-muted); font-size: 0.74rem;">
       Active Harnesses: <strong style="color: var(--gold);">Hermes · Agy · Codex · Claude · OpenCode</strong>
@@ -616,6 +630,52 @@ document.addEventListener('click', function (ev) {
         navigator.clipboard.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK').catch(function () {});
         el.textContent = 'Copied';
       }
+    });
+
+    var paneQuery = '';
+    function paneMatches(agent) {
+      if (!paneQuery) return { hit: true, n: 0 };
+      const q = paneQuery.toLowerCase();
+      let n = 0;
+      const hay = ((agent.name || '') + ' ' + (agent.id || '') + ' ' + (agent.role || '') + ' ' + (agent.cadre || '')).toLowerCase();
+      if (hay.indexOf(q) !== -1) n += 1;
+      const logs = agentLogs[agent.id] || [];
+      for (const l of logs) { if ((l.text || '').toLowerCase().indexOf(q) !== -1) n += 1; }
+      return { hit: n > 0, n };
+    }
+    function applyPaneSearch() {
+      const cards = document.querySelectorAll('#grid .term-card');
+      let shown = 0;
+      cards.forEach((card) => {
+        const id = (card.id || '').replace(/^card-/, '');
+        const agent = (typeof PANTHEON_AGENTS !== 'undefined' ? PANTHEON_AGENTS : []).find(a => a.id === id);
+        const m = agent ? paneMatches(agent) : { hit: true, n: 0 };
+        card.classList.toggle('search-dim', !m.hit);
+        if (m.hit) shown += 1;
+        let badge = card.querySelector('.search-hits');
+        if (m.n > 0 && paneQuery) {
+          if (!badge) { badge = document.createElement('span'); badge.className = 'search-hits'; card.querySelector('.term-header')?.appendChild(badge); }
+          badge.textContent = m.n + ' hit' + (m.n === 1 ? '' : 's');
+        } else if (badge) badge.remove();
+      });
+      const cnt = document.getElementById('pane-search-count');
+      if (cnt) cnt.textContent = paneQuery ? shown + '/' + cards.length + ' panes match' : '';
+    }
+    document.addEventListener('input', function (ev) {
+      if (ev.target && ev.target.id === 'pane-search') { paneQuery = ev.target.value.trim(); applyPaneSearch(); }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter') return;
+      const t = ev.target;
+      if (!t || !t.dataset) return;
+      if (t.id === 'global-broadcast-input') { executeBroadcast(); }
+      else if (t.dataset.action === 'send') { sendAgentCommand(t.dataset.id); }
+    });
+    document.addEventListener('change', function (ev) {
+      const t = ev.target;
+      if (!t || !t.dataset) return;
+      if (t.dataset.action === 'harness') { switchHarness(t.dataset.id, t.value); }
+      else if (t.dataset.action === 'hmodel') { switchModel(t.dataset.id, t.value); }
     });
 
         function playBeep(freq = 880, type = 'sine', duration = 0.05) {
@@ -789,13 +849,13 @@ document.addEventListener('click', function (ev) {
           <div class="term-meta">
             <div>
               <label style="color:var(--text-muted); display:block; margin-bottom:2px;">AI HARNESS</label>
-              <select class="meta-select" onchange="switchHarness('${agent.id}', this.value)">
+              <select class="meta-select" data-action="harness" data-id="${agent.id}">
                 ${HARNESSES.map(h => `<option value="${h.id}" ${h.id === agent.harness ? 'selected' : ''}>${h.name}</option>`).join('')}
               </select>
             </div>
             <div>
               <label style="color:var(--text-muted); display:block; margin-bottom:2px;">MODEL TARGET</label>
-              <select class="meta-select" id="model-select-${agent.id}" onchange="switchModel('${agent.id}', this.value)">
+              <select class="meta-select" id="model-select-${agent.id}" data-action="hmodel" data-id="${agent.id}">
                 ${modelsForHarness(agent.harness).map(m => `<option value="${m.id}" ${m.id === agent.model ? 'selected' : ''}>${m.label}</option>`).join('')}
               </select>
             </div>
@@ -821,7 +881,7 @@ document.addEventListener('click', function (ev) {
                 class="stdin-input"
                 id="input-${agent.id}"
                 placeholder="$ Type directive or script..."
-                onkeydown="if(event.key==='Enter') sendAgentCommand('${agent.id}')"
+                data-action="send" data-id="${agent.id}"
               />
               <button class="btn stdin-btn" data-action="run" data-id="${agent.id}">RUN</button>
             </div>
@@ -852,6 +912,7 @@ document.addEventListener('click', function (ev) {
       });
       playBeep(520, 'sine', 0.04);
       renderGrid();
+      applyPaneSearch();
     }
 
     function appendLog(agentId, type, text) {
