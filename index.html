@@ -455,6 +455,7 @@
     }
     .search-count { font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
     .term-card.search-dim { display: none; }
+    .term-card.deep-flash { outline: 2px solid #FFB800; outline-offset: 3px; }
   </style>
 <!-- SEO/AEO alchemist · Hermes 24h parity mission -->
   <!-- OpenGraph & Twitter Cards -->
@@ -557,6 +558,7 @@
       <button class="btn" style="background: linear-gradient(135deg, #FFB800, #F59E0B); color: #000; font-weight: 800; border: none; box-shadow: 0 0 16px rgba(255,184,0,0.4);" data-action="tutorial-open">✨ Quick Tutorial</button>
       <button class="btn btn-secondary" data-action="sync-mem">🧠 Sync STDP Synapses</button>
       <button class="btn btn-secondary" data-action="export-log">📜 Export Logs</button>
+      <button class="btn btn-secondary" data-action="copy-link">🔗 Copy Deck Link</button>
       <button id="themeToggleBtn" class="btn btn-secondary" data-action="toggle-theme">☀ Light / Dark</button>
     </div>
   </header>
@@ -606,6 +608,7 @@
     <span><a href="https://github.com/1nc0gn30/zoth-swarm-multiplexer" target="_blank" rel="noopener noreferrer" style="color:#D4AF37;">GitHub: 1nc0gn30/zoth-swarm-multiplexer</a> · <a href="https://nullai.tech" target="_blank" rel="noopener noreferrer" style="color:#34D399;">NullAI.tech</a></span>
   </footer>
 
+  <script src="swarm_share.js"></script>
   <script>
     // Audio telemetry synthesis
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -622,7 +625,19 @@ document.addEventListener('click', function (ev) {
       else if (a === 'sync-mem') { syncAllMemories(); }
       else if (a === 'export-log') { exportTranscript(); }
       else if (a === 'broadcast') { executeBroadcast(); }
-      else if (a === 'cadre') { filterCadre(el.getAttribute('data-cadre')); }
+      else if (a === 'cadre') { filterCadre(el.getAttribute('data-cadre')); syncSwarmHash(); }
+      else if (a === 'copy-link') {
+        try {
+          var hash = (typeof SwarmShare !== 'undefined') ? SwarmShare.buildSwarmHash({ cadre: currentCadre, agent: null }) : '';
+          var url = window.location.origin + window.location.pathname + hash;
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(function () {
+              el.textContent = 'Copied';
+              setTimeout(function () { el.textContent = '🔗 Copy Deck Link'; }, 1500);
+            }).catch(function () {});
+          }
+        } catch (e) {}
+      }
       else if (a === 'chpwd') { changePwd(el.getAttribute('data-id')); }
       else if (a === 'run') { sendAgentCommand(el.getAttribute('data-id')); }
       else if (a === 'quick') { quickRun(el.getAttribute('data-id'), el.getAttribute('data-cmd')); }
@@ -1220,8 +1235,37 @@ document.addEventListener('click', function (ev) {
     //   }
     // });
 
+    var SHARE_CADRES = ['All', 'Architects', 'Code', 'Security', 'Creative', 'Swarm'];
+    function syncSwarmHash() {
+      try {
+        if (typeof SwarmShare === 'undefined') return;
+        var h = SwarmShare.buildSwarmHash({ cadre: currentCadre, agent: null });
+        window.history.replaceState(null, '', h || window.location.pathname);
+      } catch (e) {}
+    }
+    function applySwarmDeepLink() {
+      try {
+        if (typeof SwarmShare === 'undefined') return null;
+        var sel = SwarmShare.parseSwarmHash(window.location.hash || '', SHARE_CADRES);
+        if (sel.cadre && sel.cadre !== 'All') filterCadre(sel.cadre);
+        if (sel.agent) {
+          var card = document.getElementById('card-' + sel.agent);
+          if (card) {
+            setTimeout(function () {
+              card.scrollIntoView({ block: 'center' });
+              card.classList.add('deep-flash');
+              setTimeout(function () { card.classList.remove('deep-flash'); }, 1600);
+            }, 300);
+            return sel;
+          }
+        }
+        return sel.cadre ? sel : null;
+      } catch (e) { return null; }
+    }
+
     // Initial render
     renderGrid();
+    applySwarmDeepLink();
     connectSSE();
   </script>
 <!-- Kid-Friendly & Clean Quick Tutorial Modal -->

@@ -1,6 +1,6 @@
 {
   "name": "zoth-swarm-multiplexer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "21-Agent Swarm Terminal Multiplexer, SSE Telemetry Daemon, and MCP Server",
   "main": "electron/main.cjs",
   "bin": {

@@ -819,6 +819,18 @@ class SwarmHTTPHandler(BaseHTTPRequestHandler):
                 self.wfile.write(content)
                 return
 
+        if path == "/swarm_share.js":
+            share_path = os.path.join(os.path.dirname(__file__), "swarm_share.js")
+            if os.path.exists(share_path):
+                with open(share_path, "rb") as f:
+                    content = f.read()
+                self.send_response(200)
+                self._send_cors()
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.end_headers()
+                self.wfile.write(content)
+                return
+
         if path in ("/status", "/health", "/api/swarm", "/api/swarm/status"):
             state = self.engine.get_state()
             self.send_response(200)
