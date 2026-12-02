@@ -55,6 +55,28 @@ test('buildSwarmHash emits shareable hashes and omits defaults', () => {
   assert.deepEqual(results, ['#cadre=Security', '', '#cadre=Code&agent=NEXUS', '', '']);
 });
 
+test('describeSwarmSelection narrates the shared deck scope', () => {
+  const results = run(`
+    const C = ${JSON.stringify(CADRES)};
+    out.push(S.describeSwarmSelection({ cadre: 'Security', agent: 'vigil' }, C));
+    out.push(S.describeSwarmSelection({ cadre: 'Code', agent: null }, C));
+    out.push(S.describeSwarmSelection({ cadre: 'All', agent: null }, C));
+    out.push(S.describeSwarmSelection({}, C));
+    out.push(S.describeSwarmSelection({ cadre: 'Nope', agent: null }, C));
+    out.push(S.describeSwarmSelection({ cadre: 'Nope', agent: 'nexus' }, C));
+    out.push(S.describeSwarmSelection({ cadre: 'Security<script>', agent: null }, C));
+  `, ``);
+  assert.deepEqual(results, [
+    'Security cadre · Agent VIGIL',
+    'Code cadre · all agents',
+    'All agents · full deck',
+    'All agents · full deck',
+    'All agents · full deck',
+    'All cadres · Agent NEXUS',
+    'All agents · full deck',
+  ]);
+});
+
 test('both deck pages wire swarm_share.js without secret or egress sinks', () => {
   for (const rel of ['index.html', 'public/index.html', 'swarm_share.js', 'public/swarm_share.js']) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `missing ${rel}`);
@@ -65,7 +87,7 @@ test('both deck pages wire swarm_share.js without secret or egress sinks', () =>
   const pubShare = fs.readFileSync(path.join(ROOT, 'public/swarm_share.js'), 'utf8');
   assert.equal(share, pubShare, 'root/public swarm_share.js mirrors diverged');
   for (const [name, src] of [['root', root], ['public', pub]]) {
-    for (const needle of ['swarm_share.js', 'applySwarmDeepLink', 'syncSwarmHash', 'copy-link', 'Copy Deck Link', 'deep-flash']) {
+    for (const needle of ['swarm_share.js', 'applySwarmDeepLink', 'syncSwarmHash', 'copy-link', 'Copy Deck Link', 'deep-flash', 'describeSwarmSelection', 'Copy deck link: ']) {
       assert.ok(src.includes(needle), `${name} index.html missing: ${needle}`);
     }
     assert.ok(!/fetch\(|XMLHttpRequest|EventSource\(/.test(

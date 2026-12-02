@@ -59,9 +59,22 @@
     return '#' + bits.join('&');
   }
 
+  function describeSwarmSelection(sel, cadres) {
+    sel = sel || {};
+    var c = cleanToken(sel.cadre);
+    if (c && Array.isArray(cadres) && cadres.indexOf(c) === -1) c = null;
+    var a = cleanToken(sel.agent);
+    if (a) a = a.toUpperCase();
+    if (c && c !== 'All' && a) return c + ' cadre · Agent ' + a;
+    if (c && c !== 'All') return c + ' cadre · all agents';
+    if (a) return 'All cadres · Agent ' + a;
+    return 'All agents · full deck';
+  }
+
   return {
     parseSwarmHash: parseSwarmHash,
     buildSwarmHash: buildSwarmHash,
-    cleanToken: cleanToken
+    cleanToken: cleanToken,
+    describeSwarmSelection: describeSwarmSelection
   };
 });

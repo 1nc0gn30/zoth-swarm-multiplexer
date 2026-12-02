@@ -630,6 +630,10 @@ document.addEventListener('click', function (ev) {
         try {
           var hash = (typeof SwarmShare !== 'undefined') ? SwarmShare.buildSwarmHash({ cadre: currentCadre, agent: null }) : '';
           var url = window.location.origin + window.location.pathname + hash;
+          if (typeof SwarmShare !== 'undefined' && typeof SwarmShare.describeSwarmSelection === 'function') {
+            var cadres = (typeof SHARE_CADRES !== 'undefined') ? SHARE_CADRES : null;
+            el.title = 'Copy deck link: ' + SwarmShare.describeSwarmSelection({ cadre: currentCadre, agent: null }, cadres);
+          }
           if (navigator.clipboard) {
             navigator.clipboard.writeText(url).then(function () {
               el.textContent = 'Copied';
